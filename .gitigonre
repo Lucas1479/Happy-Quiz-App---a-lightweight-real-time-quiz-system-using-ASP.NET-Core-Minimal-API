@@ -1,0 +1,9 @@
+# Ignore everything generated
+/backend/bin/
+/backend/obj/
+/frontend/build/
+/frontend/node_modules/
+
+# Global system files
+.DS_Store
+Thumbs.db
