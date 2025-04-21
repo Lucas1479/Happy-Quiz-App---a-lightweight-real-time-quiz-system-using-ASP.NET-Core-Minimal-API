@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import {
+  startSession,
+  getSession,
+  simulateVote,
+  getCurrentSession
+} from "../services/api"; 
 
 const avatars = [
   "avatar1.png",
@@ -47,43 +53,47 @@ export default function StartPage() {
     navigate("/quiz");
   };
 
-  const handleSimulate = async () => {
-    if (!sessionInfo?.sessionId) return;
-    setSubmitting(true);
-    try {
-      await axios.post(`${process.env.REACT_APP_API_URL}/simulate-vote`, {
-        sessionId: sessionInfo.sessionId
-      });
-    } catch (err) {
-      alert("Simulation failed.");
-    }
-    setSubmitting(false);
-  };
+  // const handleSimulate = async () => {
+  //   if (!sessionInfo?.sessionId) return;
+  //   setSubmitting(true);
+  //   try {
+  //     await axios.post(`${process.env.REACT_APP_API_URL}/simulate-vote`, {
+  //       sessionId: sessionInfo.sessionId
+  //     });
+  //   } catch (err) {
+  //     alert("Simulation failed.");
+  //   }
+  //   setSubmitting(false);
+  // };
 
   const handleQuickDemo = async () => {
-    const groupId = 1; 
+    const groupId = 1;
     setSubmitting(true);
+
     try {
-      const res = await axios.post(`${process.env.REACT_APP_API_URL}/start-session`, { groupId });
-      const sessionId = res.data.sessionId;
-      const startTime = res.data.startTime;
-  
+      const { data: startRes } = await startSession(groupId);
+      const { sessionId, startTime } = startRes;
+
+      const { data: current } = await getCurrentSession();
+
       localStorage.setItem("userId", name || "demo_user");
       localStorage.setItem("avatar", avatar);
       localStorage.setItem("sessionId", sessionId);
       localStorage.setItem("startTime", startTime);
-  
-      const groupRes = await axios.get(`${process.env.REACT_APP_API_URL}/group/${groupId}`);
-      localStorage.setItem("quizzes", JSON.stringify(groupRes.data.quizzes));
-  
-      await axios.post(`${process.env.REACT_APP_API_URL}/simulate-vote`, { sessionId });
-  
+      localStorage.setItem("quizzes", JSON.stringify(current.quizzes));
+
+      simulateVote(sessionId)
+        .then(() => console.log("simulateVote done"))
+        .catch(err => console.error(" simulateVote failed", err));
+
       navigate("/quiz");
+
     } catch (err) {
+      console.error(err);
       alert("Quick demo failed.");
-    }
-    setSubmitting(false);
-  };
+    } finally {
+      setSubmitting(false);
+    }}
   
 
   return (
@@ -117,10 +127,7 @@ export default function StartPage() {
           <p className="start-status">Checking for active session...</p>
         ) : sessionInfo ? (
           <div className="button-group">
-            <button className="demo-button" onClick={handleQuickDemo} disabled={submitting}>
-              Quick Demo
-            </button>
-            <button className="orange-button" onClick={handleSimulate} disabled={submitting}>
+            <button className="orange-button" onClick={handleQuickDemo} disabled={submitting}>
               Simulate Voting
             </button>
             <button className="primary-button" onClick={handleStart} disabled={!name}>

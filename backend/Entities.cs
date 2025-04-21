@@ -38,7 +38,7 @@ public class QuizSession
 
     public DateTimeOffset   StartTime { get; set; }
 
-    public List<Answer> Answers { get; set; } = new();  // ✅ 建议保留这个导航属性
+    public List<Answer> Answers { get; set; } = new();  
 }
 
 

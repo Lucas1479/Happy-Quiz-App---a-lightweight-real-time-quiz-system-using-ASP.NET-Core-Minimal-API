@@ -21,3 +21,7 @@ export const getSessionSummary = (sessionId) =>
 
 export const uploadQuizzesToGroup = (groupId, quizzes) =>
   axios.post(`${API}/group/${groupId}/quizzes`, quizzes);
+
+
+export const simulateVote = (sessionId) =>
+ axios.post(`${API}/simulate-vote`, { sessionId });

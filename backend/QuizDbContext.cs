@@ -8,33 +8,44 @@ public class QuizDbContext : DbContext
 {
     public QuizDbContext(DbContextOptions<QuizDbContext> options) : base(options) { }
 
+    // DbSet representing quiz groups (each group has multiple quizzes)
     public DbSet<QuizGroup> QuizGroups { get; set; } = null!;
+    
+    //individual quizzes
     public DbSet<Quiz> Quizzes { get; set; } = null!;
+    
+    // active quiz sessions
     public DbSet<QuizSession> QuizSessions { get; set; } = null!;
+    
+    //users' answers in a session
     public DbSet<Answer> Answers { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Apply entity configuration for Quiz
         modelBuilder.ApplyConfiguration(new QuizEntityTypeConfiguration());
 
-        // 将 DateTimeOffset 转为 ISO-8601 字符串存入 SQLite TEXT 列，并在读取时解析回来
+        // Convert DateTimeOffset to ISO-8601 string (TEXT) when storing in SQLite
+        // This ensures consistent format and time zone handling
         var dtoConverter = new ValueConverter<DateTimeOffset, string>(
-            v => v.ToString("o"),         // 存储为 ISO 8601 带时区的字符串
-            v => DateTimeOffset.Parse(v));  // 读取时解析回 DateTimeOffset
+            v => v.ToString("o"),               // Serialize to ISO 8601 string
+            v => DateTimeOffset.Parse(v));      // Parse back to DateTimeOffset
 
         modelBuilder.Entity<QuizSession>()
             .Property(s => s.StartTime)
             .HasColumnType("TEXT")
             .HasConversion(dtoConverter);
 
-        // 配置 Answer.Session 外键
+        // Configure foreign key from Answer.SessionId to QuizSession.Id
+        // When a session is deleted, related answers are also deleted (Cascade)
         modelBuilder.Entity<Answer>()
             .HasOne(a => a.Session)
             .WithMany(s => s.Answers)
             .HasForeignKey(a => a.SessionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // 配置 Answer.Quiz 外键
+        // Configure foreign key from Answer.QuizId to Quiz.Id
+        // When a quiz is deleted, related answers are also deleted (Cascade)
         modelBuilder.Entity<Answer>()
             .HasOne(a => a.Quiz)
             .WithMany(q => q.Answers)

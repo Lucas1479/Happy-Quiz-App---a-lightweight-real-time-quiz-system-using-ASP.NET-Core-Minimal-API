@@ -4,19 +4,21 @@ using System.Diagnostics;
 using System.IO;
 using Microsoft.AspNetCore.Http;
 
-
+// Create a web application builder
 var builder = WebApplication.CreateBuilder(args);
 
+// Register the DbContext with SQLite provider
 builder.Services.AddDbContext<QuizDbContext>(options =>
     options.UseSqlite("Data Source=quizzes.db"));
 
+// Set CORS policy to allow requests from frontend
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.WithOrigins("http://localhost:3000").AllowAnyMethod().AllowAnyHeader()));
 
 var app = builder.Build();
 app.UseCors();
 
-// 自动迁移 + 种子数据
+// Initialize database and seed data if necessary
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
@@ -26,7 +28,7 @@ using (var scope = app.Services.CreateScope())
     {
         var group = new QuizGroup { Name = "General Knowledge" };
         db.QuizGroups.Add(group);
-        db.SaveChanges();  // 保存以获得 group.Id
+        db.SaveChanges(); 
 
         var quizzes = new List<Quiz>
         {
@@ -93,13 +95,14 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-
+// GET all quiz groups
 app.MapGet("/groups", async (QuizDbContext db) =>
 {
     var groups = await db.QuizGroups.ToListAsync();
     return Results.Ok(groups);
 });
 
+// POST a new quiz group
 app.MapPost("/group", async (QuizGroup group, QuizDbContext db) =>
 {
     db.QuizGroups.Add(group);
@@ -107,6 +110,7 @@ app.MapPost("/group", async (QuizGroup group, QuizDbContext db) =>
     return Results.Created($"/group/{group.Id}", group);
 });
 
+// DELETE a quiz group by id
 app.MapDelete("/group/{id}", async (int id, QuizDbContext db) =>
 {
     var group = await db.QuizGroups.FindAsync(id);
@@ -116,34 +120,33 @@ app.MapDelete("/group/{id}", async (int id, QuizDbContext db) =>
     return Results.Ok();
 });
 
+// POST to start a quiz session for a group
 app.MapPost("/group/{id}/session/start", async (int id, QuizDbContext db) =>
 {
     var group = await db.QuizGroups.Include(g => g.Sessions).FirstOrDefaultAsync(g => g.Id == id);
     if (group == null) return Results.NotFound("Group not found");
 
-    // 限制为最多 3 个 session
+    // Limit to 3 most recent sessions
     var sessions = group.Sessions.OrderByDescending(s => s.StartTime).ToList();
     if (sessions.Count >= 3)
     {
         db.QuizSessions.RemoveRange(sessions.Skip(2));
     }
 
-    // ✅ 给用户客户端一点准备时间（比如加载题目、动画）
     var newSession = new QuizSession
     {
         GroupId = id,
-        StartTime = DateTimeOffset.UtcNow.AddSeconds(10)
+        StartTime = DateTimeOffset.UtcNow.AddSeconds(10) // delay start
     };
 
     db.QuizSessions.Add(newSession);
     await db.SaveChangesAsync();
     Console.WriteLine($"Saved StartTime: {newSession.StartTime:o}");
 
-
     return Results.Ok(new { sessionId = newSession.Id, startTime = newSession.StartTime });
 });
 
-
+// GET session info and quizzes by session id
 app.MapGet("/session/{id}", async (int id, QuizDbContext db) =>
 {
     var session = await db.QuizSessions
@@ -154,7 +157,6 @@ app.MapGet("/session/{id}", async (int id, QuizDbContext db) =>
     if (session == null)
         return Results.NotFound();
 
-    // StartTime 已经是 DateTimeOffset (UTC)，直接按 ISO 8601 格式输出
     var utcTime = session.StartTime.ToString("o");
     Console.WriteLine($"Returned StartTime: {utcTime}");
 
@@ -172,8 +174,7 @@ app.MapGet("/session/{id}", async (int id, QuizDbContext db) =>
     });
 });
 
-
-
+// POST answer to a quiz
 app.MapPost("/answer", async (Answer newAnswer, QuizDbContext db) =>
 {
     var quiz = await db.Quizzes.FindAsync(newAnswer.QuizId);
@@ -203,14 +204,13 @@ app.MapPost("/answer", async (Answer newAnswer, QuizDbContext db) =>
     {
         message = "Answered!",
         results,
-        correctOption = quiz.Options[quiz.CorrectIndex]  // ✅ 可选：返回正确答案用于回顾界面
+        correctOption = quiz.Options[quiz.CorrectIndex] // Optional: correct answer for review
     });
 });
 
-
+// GET session summary: per-user score breakdown
 app.MapGet("/session/{id}/summary", async (int id, QuizDbContext db) =>
 {
-    // 获取当前 session 及其题目（确保顺序一致）
     var session = await db.QuizSessions
         .Include(s => s.Group)
         .ThenInclude(g => g.Quizzes)
@@ -220,14 +220,12 @@ app.MapGet("/session/{id}/summary", async (int id, QuizDbContext db) =>
         return Results.NotFound("No quizzes found for this session.");
 
     var quizzes = session.Group.Quizzes.OrderBy(q => q.Id).ToList();
-    var quizMap = quizzes.ToDictionary(q => q.Id, q => q);  // ✅ 用来访问 CorrectIndex
+    var quizMap = quizzes.ToDictionary(q => q.Id, q => q);  
 
-    // 获取所有答题记录
     var answers = await db.Answers
         .Where(a => a.SessionId == id)
         .ToListAsync();
 
-    // 分组统计每个用户的答题记录
     var summary = answers
         .GroupBy(a => new { a.UserId, a.Avatar })
         .Select(g =>
@@ -257,12 +255,11 @@ app.MapGet("/session/{id}/summary", async (int id, QuizDbContext db) =>
     return Results.Ok(summary);
 });
 
-
-
+// GET the most recent session
 app.MapGet("/current-session", async (QuizDbContext db) =>
 {
     var session = await db.QuizSessions
-        .OrderByDescending(s => s.StartTime)  // 或使用 IsActive 字段
+        .OrderByDescending(s => s.StartTime) 
         .Include(s => s.Group)
         .ThenInclude(g => g.Quizzes)
         .FirstOrDefaultAsync();
@@ -282,6 +279,7 @@ app.MapGet("/current-session", async (QuizDbContext db) =>
     });
 });
 
+// POST to simulate votes via external JS script
 app.MapPost("/simulate-vote", async (HttpContext context) =>
 {
     try
@@ -303,7 +301,6 @@ app.MapPost("/simulate-vote", async (HttpContext context) =>
 
         var proc = Process.Start(psi);
 
-        // 读取输出（推荐异步）
         string stdout = await proc.StandardOutput.ReadToEndAsync();
         string stderr = await proc.StandardError.ReadToEndAsync();
 
@@ -322,8 +319,7 @@ app.MapPost("/simulate-vote", async (HttpContext context) =>
     }
 });
 
-
-
+// GET results for a single quiz in a session
 app.MapGet("/quiz/{id}/results", async (int id, int sessionId, QuizDbContext db) =>
 {
     var quiz = await db.Quizzes.FindAsync(id);
@@ -341,7 +337,7 @@ app.MapGet("/quiz/{id}/results", async (int id, int sessionId, QuizDbContext db)
             g => g.Select(a => new { a.UserId, a.Avatar }).ToList()
         );
 
-    // 补齐没有投票的选项
+    // Ensure all options are included in result
     foreach (var opt in quiz.Options)
     {
         if (!grouped.ContainsKey(opt))
@@ -354,7 +350,7 @@ app.MapGet("/quiz/{id}/results", async (int id, int sessionId, QuizDbContext db)
     return Results.Ok(grouped);
 });
 
-
+// POST to add quizzes to a group
 app.MapPost("/group/{id}/quizzes", async (int id, List<Quiz> quizzes, QuizDbContext db) =>
 {
     var group = await db.QuizGroups.FindAsync(id);
@@ -364,7 +360,7 @@ app.MapPost("/group/{id}/quizzes", async (int id, List<Quiz> quizzes, QuizDbCont
     {
         quiz.GroupId = group.Id;
 
-        // 不再自动覆盖 CorrectAnswer（它是前端用于展示说明的字段）
+        // Do not overwrite CorrectAnswer, only validate CorrectIndex
         if (quiz.CorrectIndex < 0 || quiz.CorrectIndex >= quiz.Options.Count)
             return Results.BadRequest("CorrectIndex is out of range");
     }
