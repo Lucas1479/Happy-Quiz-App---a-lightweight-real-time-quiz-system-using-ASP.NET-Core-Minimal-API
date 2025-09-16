@@ -1,7 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
-// 页面组件（后续你会填充内容）
 import HomePage from './components/HomePage';
 import StartPage from './components/StartPage';
 import QuizPage from './components/QuizPage';

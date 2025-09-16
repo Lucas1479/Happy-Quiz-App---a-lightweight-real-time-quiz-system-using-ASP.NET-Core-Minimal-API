@@ -22,7 +22,6 @@ export default function OptionStatistics({ quizId, sessionId }) {
       "#4db6ac", "#ba68c8", "#ff8a65", "#a1887f",
       "#90a4ae", "#f06292"
     ];
-    // 用 userId 的 hash 映射颜色
     let hash = 0;
     for (let i = 0; i < userId.length; i++) {
       hash = userId.charCodeAt(i) + ((hash << 5) - hash);
@@ -53,7 +52,7 @@ export default function OptionStatistics({ quizId, sessionId }) {
                     title={voter.userId}
                     style={{
                       marginLeft: i === 0 ? 0 : -12,
-                      border: `2px solid ${getColorByUserId(voter.userId)}` // ✅ 颜色映射
+                      border: `2px solid ${getColorByUserId(voter.userId)}`
                     }}
                   >
                     <img

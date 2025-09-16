@@ -7,7 +7,7 @@ body {
 
   .quiz-page-background {
     position: relative;
-    background-image: url('background3.png'); /* 路径请根据你的实际放置来写 */
+    background-image: url('background3.png'); 
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -22,12 +22,12 @@ body {
     content: '';
     position: absolute;
     inset: 0;
-    background-color: rgba(255, 255, 255, 0.3); /* 可选的遮罩 */
+    background-color: rgba(255, 255, 255, 0.3); 
     z-index: 0;
   }
   .quiz-container {
     position: relative;
-    z-index: 1; /* 确保在遮罩之上 */
+    z-index: 1; 
   }
   
   
@@ -379,7 +379,6 @@ body {
     color: #111;
   }
 
-  /* 页面整体容器样式 */
 .home-container {
   position: relative;
   height: 100vh;
@@ -391,7 +390,6 @@ body {
   animation: fadeIn 1.5s ease-out both;
 }
 
-/* 背景图层 */
 .home-background {
   position: absolute;
   inset: 0;
@@ -408,7 +406,6 @@ body {
   z-index: 1;
 }
 
-/* 文字内容区域 */
 .home-content {
   position: relative;
   z-index: 2;
@@ -418,7 +415,7 @@ body {
 }
 
 .home-title {
-  font-family: 'Georgia', serif;  /* 可换成 Merriweather, Playfair, 或其他有衬线的字体 */
+  font-family: 'Georgia', serif; 
   font-weight: 700;
   font-size: 4.6rem;
   color: #1e1e1e;
@@ -431,14 +428,12 @@ body {
   letter-spacing: -0.5px;
 }
 
-/* 副标题 */
 .home-subtitle {
   font-size: 1.1rem;
   color: #555;
   margin-bottom: 2rem;
 }
 
-/* 开始按钮 */
 .get-started-btn {
   background-color: #111827;
   color: white;
@@ -454,7 +449,6 @@ body {
   background-color: #1f2937;
 }
 
-/* 背景图淡入动画 */
 @keyframes bgFadeIn {
   from {
     opacity: 0;
@@ -466,7 +460,6 @@ body {
   }
 }
 
-/* 容器整体渐入（也可略去） */
 @keyframes fadeIn {
   from {
     opacity: 0;
